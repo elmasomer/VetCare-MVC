@@ -1,8 +1,44 @@
 ﻿@{
-    ViewData["Title"] = "Home Page";
+    ViewData["Title"] = "Ana Sayfa";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+<div class="p-4 p-md-5 mb-4 bg-light rounded-3 border">
+    <div class="col-lg-8">
+        <h1 class="display-6 fw-bold text-primary">VetCare Veteriner Kliniği</h1>
+        <p class="lead text-secondary">
+            Evcil dostlarınızın muayene ve aşı takvimini takip edin, uzman veteriner hekimlerimizden çakışmasız online randevu oluşturun.
+        </p>
+        @if (User.Identity?.IsAuthenticated != true)
+        {
+            <a asp-controller="Account" asp-action="Register" class="btn btn-primary me-2">Hemen Üye Ol</a>
+            <a asp-controller="Account" asp-action="Login" class="btn btn-outline-secondary">Giriş Yap</a>
+        }
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-md-4">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title text-primary">Hayvan Sahipleri</h5>
+                <p class="card-text small text-muted">Evcil hayvan kaydı, geçmiş ve yaklaşan aşı takibi ile müsait saatlere göre hızlı randevu oluşturma.</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title text-primary">Veteriner Hekimler</h5>
+                <p class="card-text small text-muted">Günlük randevu listesi görüntüleme, randevu onaylama ve tamamlanan işlemlere muayene notu ekleme.</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title text-primary">Klinik Yönetimi</h5>
+                <p class="card-text small text-muted">Hizmet tanımları, hekim çalışma saatleri ve hizmet bazlı gelir raporlarının merkezi kontrolü.</p>
+            </div>
+        </div>
+    </div>
 </div>
