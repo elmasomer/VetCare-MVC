@@ -1,0 +1,51 @@
+﻿@model List<VetCare.Web.Models.Entities.Appointment>
+@using VetCare.Web.Models.Enums
+@{
+    ViewData["Title"] = "Hekim Randevu Paneli";
+}
+
+<h2 class="mb-3">Veteriner Hekim Randevu Paneli</h2>
+@if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+
+<div class="table-responsive">
+    <table class="table table-bordered align-middle">
+        <thead class="table-light">
+            <tr><th>Tarih / Saat</th><th>Hasta (Tür)</th><th>Hizmet</th><th>Durum</th><th>İşlem ve Muayene Notu</th></tr>
+        </thead>
+        <tbody>
+        @foreach (var a in Model)
+        {
+            <tr>
+                <td>@a.AppointmentDateTime.ToString("dd.MM.yyyy HH:mm")</td>
+                <td>@a.Pet?.Name (@a.Pet?.Species)</td>
+                <td>@a.ClinicService?.Name</td>
+                <td><span class="badge bg-secondary">@a.Status</span></td>
+                <td>
+                    @if (a.Status == AppointmentStatus.Pending)
+                    {
+                        <form asp-action="ChangeStatus" method="post" class="d-inline">
+                            <input type="hidden" name="id" value="@a.Id" />
+                            <input type="hidden" name="status" value="@AppointmentStatus.Approved" />
+                            <button class="btn btn-success btn-sm">Onayla</button>
+                        </form>
+                        <form asp-action="ChangeStatus" method="post" class="d-inline">
+                            <input type="hidden" name="id" value="@a.Id" />
+                            <input type="hidden" name="status" value="@AppointmentStatus.Rejected" />
+                            <button class="btn btn-danger btn-sm">Reddet</button>
+                        </form>
+                    }
+                    else if (a.Status == AppointmentStatus.Approved || a.Status == AppointmentStatus.Completed)
+                    {
+                        <form asp-action="SaveNote" method="post" class="d-flex gap-2">
+                            <input type="hidden" name="id" value="@a.Id" />
+                            <input name="note" class="form-control form-control-sm" value="@a.ExaminationNote" placeholder="Muayene notu giriniz..." required />
+                            <button class="btn btn-primary btn-sm">Kaydet</button>
+                        </form>
+                    }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

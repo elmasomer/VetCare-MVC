@@ -11,18 +11,14 @@ public class AppointmentService : IAppointmentService
 {
     private readonly ApplicationDbContext _context;
 
-    public AppointmentService(ApplicationDbContext context)
-    {
-        _context = context;
-    }
+    public AppointmentService(ApplicationDbContext context) => _context = context;
 
     public async Task<List<AvailableSlotDto>> GetAvailableSlotsAsync(int clinicServiceId, DateOnly date)
     {
         var service = await _context.ClinicServices.FindAsync(clinicServiceId);
-        if (service is null)
-            return new List<AvailableSlotDto>();
+        if (service is null) return new List<AvailableSlotDto>();
 
-        var dayStart = date.ToDateTime(TimeOnly.MinValue);
+        var dayStart = DateTime.SpecifyKind(date.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
         var dayEnd = dayStart.AddDays(1);
 
         var vets = await _context.Veterinarians
@@ -40,24 +36,17 @@ public class AppointmentService : IAppointmentService
 
         foreach (var vet in vets)
         {
-            var dayAvailabilities = vet.Availabilities
-                .Where(a => a.DayOfWeek == date.DayOfWeek)
-                .OrderBy(a => a.StartTime);
-
-            foreach (var avail in dayAvailabilities)
+            foreach (var avail in vet.Availabilities.Where(a => a.DayOfWeek == date.DayOfWeek).OrderBy(a => a.StartTime))
             {
                 var currentStart = avail.StartTime;
                 while (currentStart + duration <= avail.EndTime)
                 {
-                    var slotStart = date.ToDateTime(TimeOnly.FromTimeSpan(currentStart));
+                    var slotStart = DateTime.SpecifyKind(date.ToDateTime(TimeOnly.FromTimeSpan(currentStart)), DateTimeKind.Utc);
                     var slotEnd = slotStart.Add(duration);
 
-                    bool hasConflict = vet.Appointments.Any(existing =>
-                    {
-                        var existingStart = existing.AppointmentDateTime;
-                        var existingEnd = existingStart.AddMinutes(existing.DurationMinutes);
-                        return slotStart < existingEnd && slotEnd > existingStart;
-                    });
+                    bool hasConflict = vet.Appointments.Any(e =>
+                        slotStart < e.AppointmentDateTime.AddMinutes(e.DurationMinutes) &&
+                        slotEnd > e.AppointmentDateTime);
 
                     if (!hasConflict)
                     {
@@ -69,20 +58,16 @@ public class AppointmentService : IAppointmentService
                             EndTime = slotEnd
                         });
                     }
-
                     currentStart = currentStart.Add(duration);
                 }
             }
         }
-
         return slots.OrderBy(s => s.StartTime).ThenBy(s => s.VeterinarianName).ToList();
     }
 
     public async Task<AppointmentResultDto> CreateAppointmentAsync(CreateAppointmentRequestDto request, string ownerUserId)
     {
-        var pet = await _context.Pets
-            .FirstOrDefaultAsync(p => p.Id == request.PetId && p.OwnerId == ownerUserId);
-
+        var pet = await _context.Pets.FirstOrDefaultAsync(p => p.Id == request.PetId && p.OwnerId == ownerUserId);
         if (pet is null)
             return new AppointmentResultDto { Success = false, Message = "Evcil hayvan bulunamadı veya bu işlem için yetkiniz yok." };
 
@@ -98,36 +83,28 @@ public class AppointmentService : IAppointmentService
         if (vet is null || !vet.VeterinarianServices.Any(vs => vs.ClinicServiceId == request.ClinicServiceId))
             return new AppointmentResultDto { Success = false, Message = "Seçilen veteriner hekim bu hizmeti vermemektedir." };
 
-        var reqStart = request.AppointmentDateTime;
+        var reqStart = DateTime.SpecifyKind(request.AppointmentDateTime, DateTimeKind.Utc);
         var reqEnd = reqStart.AddMinutes(service.DurationMinutes);
-        var startTime = reqStart.TimeOfDay;
-        var endTime = reqEnd.TimeOfDay;
 
         bool isWithinAvailability = vet.Availabilities.Any(a =>
             a.DayOfWeek == reqStart.DayOfWeek &&
-            startTime >= a.StartTime &&
-            endTime <= a.EndTime);
+            reqStart.TimeOfDay >= a.StartTime &&
+            reqEnd.TimeOfDay <= a.EndTime);
 
         if (!isWithinAvailability)
-            return new AppointmentResultDto { Success = false, Message = "Seçilen gün ve saat veteriner hekimin çalışma aralığı dışındadır." };
+            return new AppointmentResultDto { Success = false, Message = "Seçilen gün ve saat hekimin çalışma aralığı dışındadır." };
 
-        var dayStart = reqStart.Date;
-        var dayEnd = dayStart.AddDays(1);
-
+        var dayStart = DateTime.SpecifyKind(reqStart.Date, DateTimeKind.Utc);
         var existingAppointments = await _context.Appointments
             .Where(a => a.VeterinarianId == request.VeterinarianId &&
                         a.AppointmentDateTime >= dayStart &&
-                        a.AppointmentDateTime < dayEnd &&
+                        a.AppointmentDateTime < dayStart.AddDays(1) &&
                         a.Status != AppointmentStatus.Cancelled &&
                         a.Status != AppointmentStatus.Rejected)
             .ToListAsync();
 
-        bool hasConflict = existingAppointments.Any(a =>
-            reqStart < a.AppointmentDateTime.AddMinutes(a.DurationMinutes) &&
-            reqEnd > a.AppointmentDateTime);
-
-        if (hasConflict)
-            return new AppointmentResultDto { Success = false, Message = "Seçilen saat aralığında hekimin başka bir randevusu ile çakışma var." };
+        if (existingAppointments.Any(a => reqStart < a.AppointmentDateTime.AddMinutes(a.DurationMinutes) && reqEnd > a.AppointmentDateTime))
+            return new AppointmentResultDto { Success = false, Message = "Seçilen saat aralığında hekimin başka bir randevusu var." };
 
         var appointment = new Appointment
         {
@@ -144,21 +121,12 @@ public class AppointmentService : IAppointmentService
         _context.Appointments.Add(appointment);
         await _context.SaveChangesAsync();
 
-        return new AppointmentResultDto
-        {
-            Success = true,
-            Message = "Randevu oluşturuldu ve onay bekliyor.",
-            AppointmentId = appointment.Id,
-            Status = appointment.Status
-        };
+        return new AppointmentResultDto { Success = true, Message = "Randevu oluşturuldu ve onay bekliyor.", AppointmentId = appointment.Id, Status = appointment.Status };
     }
 
     public async Task<AppointmentResultDto> UpdateStatusAsync(int appointmentId, AppointmentStatus newStatus, string actorUserId, bool isAdmin)
     {
-        var appointment = await _context.Appointments
-            .Include(a => a.Veterinarian)
-            .FirstOrDefaultAsync(a => a.Id == appointmentId);
-
+        var appointment = await _context.Appointments.Include(a => a.Veterinarian).FirstOrDefaultAsync(a => a.Id == appointmentId);
         if (appointment is null)
             return new AppointmentResultDto { Success = false, Message = "Randevu bulunamadı." };
 
@@ -167,14 +135,7 @@ public class AppointmentService : IAppointmentService
 
         appointment.Status = newStatus;
         await _context.SaveChangesAsync();
-
-        return new AppointmentResultDto
-        {
-            Success = true,
-            Message = "Randevu durumu güncellendi.",
-            AppointmentId = appointment.Id,
-            Status = appointment.Status
-        };
+        return new AppointmentResultDto { Success = true, Message = "Randevu durumu güncellendi.", AppointmentId = appointment.Id, Status = appointment.Status };
     }
 
     public async Task<AppointmentResultDto> AddExaminationNoteAsync(int appointmentId, string note, string veterinarianUserId)
@@ -182,10 +143,7 @@ public class AppointmentService : IAppointmentService
         if (string.IsNullOrWhiteSpace(note))
             return new AppointmentResultDto { Success = false, Message = "Muayene notu boş bırakılamaz." };
 
-        var appointment = await _context.Appointments
-            .Include(a => a.Veterinarian)
-            .FirstOrDefaultAsync(a => a.Id == appointmentId);
-
+        var appointment = await _context.Appointments.Include(a => a.Veterinarian).FirstOrDefaultAsync(a => a.Id == appointmentId);
         if (appointment is null)
             return new AppointmentResultDto { Success = false, Message = "Randevu bulunamadı." };
 
@@ -197,13 +155,6 @@ public class AppointmentService : IAppointmentService
             appointment.Status = AppointmentStatus.Completed;
 
         await _context.SaveChangesAsync();
-
-        return new AppointmentResultDto
-        {
-            Success = true,
-            Message = "Muayene notu kaydedildi.",
-            AppointmentId = appointment.Id,
-            Status = appointment.Status
-        };
+        return new AppointmentResultDto { Success = true, Message = "Muayene notu kaydedildi.", AppointmentId = appointment.Id, Status = appointment.Status };
     }
 }

@@ -1,0 +1,104 @@
+﻿@model List<VetCare.Web.Models.Entities.Appointment>
+@using VetCare.Web.Models.Entities
+@using VetCare.Web.Models.DTOs
+@using VetCare.Web.Models.Enums
+@{
+    ViewData["Title"] = "Randevularım";
+    var pets = ViewBag.Pets as List<Pet> ?? new();
+    var services = ViewBag.Services as List<ClinicService> ?? new();
+    var slots = ViewBag.Slots as List<AvailableSlotDto> ?? new();
+    int selectedServiceId = ViewBag.SelectedServiceId;
+    DateOnly selectedDate = ViewBag.SelectedDate;
+}
+
+<h2 class="mb-3">Randevu Al ve Randevularım</h2>
+@if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header fw-bold">1. Müsait Saatleri Sorgula</div>
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-md-5">
+                <label class="form-label small">Hizmet</label>
+                <select name="serviceId" class="form-select form-select-sm">
+                    @foreach (var s in services)
+                    {
+                        <option value="@s.Id" selected="@(s.Id == selectedServiceId)">@s.Name (@s.DurationMinutes dk - @s.Price ₺)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small">Tarih</label>
+                <input type="date" name="date" class="form-control form-control-sm" value="@selectedDate.ToString("yyyy-MM-dd")" />
+            </div>
+            <div class="col-md-3"><button class="btn btn-primary btn-sm w-100">Müsait Saatleri Getir</button></div>
+        </form>
+
+        @if (slots.Any())
+        {
+            <hr />
+            <form asp-action="Book" method="post" class="row g-2 align-items-end">
+                <input type="hidden" name="clinicServiceId" value="@selectedServiceId" />
+                <div class="col-md-4">
+                    <label class="form-label small">Evcil Hayvan</label>
+                    <select name="petId" class="form-select form-select-sm" required>
+                        @foreach (var p in pets) { <option value="@p.Id">@p.Name (@p.Species)</option> }
+                    </select>
+                </div>
+                <div class="col-md-5">
+                    <label class="form-label small">Müsait Hekim ve Saat</label>
+                    <select id="slotSelect" class="form-select form-select-sm" onchange="syncSlot(this)">
+                        @foreach (var slot in slots)
+                        {
+                            <option value="@slot.VeterinarianId|@slot.StartTime.ToString("yyyy-MM-ddTHH:mm:ss")">
+                                @slot.StartTime.ToString("HH:mm") - @slot.EndTime.ToString("HH:mm") | @slot.VeterinarianName
+                            </option>
+                        }
+                    </select>
+                    <input type="hidden" id="vetIdInput" name="veterinarianId" value="@slots.First().VeterinarianId" />
+                    <input type="hidden" id="dtInput" name="appointmentDateTime" value="@slots.First().StartTime.ToString("yyyy-MM-ddTHH:mm:ss")" />
+                </div>
+                <div class="col-md-3"><button class="btn btn-success btn-sm w-100">Randevu Oluştur</button></div>
+            </form>
+            <script>
+                function syncSlot(sel) {
+                    const parts = sel.value.split('|');
+                    document.getElementById('vetIdInput').value = parts[0];
+                    document.getElementById('dtInput').value = parts[1];
+                }
+            </script>
+        }
+        else
+        {
+            <p class="text-muted small mt-3 mb-0">Seçilen tarihte uygun randevu aralığı bulunamadı (hafta içi bir tarih seçmeyi deneyin).</p>
+        }
+    </div>
+</div>
+
+<h5>Mevcut Randevularım</h5>
+<table class="table table-bordered table-sm align-middle">
+    <thead class="table-light"><tr><th>Tarih</th><th>Hayvan</th><th>Hizmet</th><th>Hekim</th><th>Durum</th><th>Muayene Notu</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var a in Model)
+    {
+        <tr>
+            <td>@a.AppointmentDateTime.ToString("dd.MM.yyyy HH:mm")</td>
+            <td>@a.Pet?.Name</td>
+            <td>@a.ClinicService?.Name</td>
+            <td>@a.Veterinarian?.FullName</td>
+            <td><span class="badge bg-secondary">@a.Status</span></td>
+            <td>@(a.ExaminationNote ?? "-")</td>
+            <td>
+                @if (a.Status == AppointmentStatus.Pending)
+                {
+                    <form asp-action="Cancel" method="post">
+                        <input type="hidden" name="id" value="@a.Id" />
+                        <button class="btn btn-outline-danger btn-sm">İptal Et</button>
+                    </form>
+                }
+            </td>
+        </tr>
+    }
+    </tbody>
+</table>

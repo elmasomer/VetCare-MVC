@@ -1,0 +1,104 @@
+﻿@using VetCare.Web.Models.Entities
+@using VetCare.Web.Models.DTOs
+@{
+    ViewData["Title"] = "Yönetim Paneli";
+    var clinic = ViewBag.Clinic as Clinic;
+    var services = ViewBag.Services as List<ClinicService> ?? new();
+    var vets = ViewBag.Veterinarians as List<Veterinarian> ?? new();
+    var report = ViewBag.RevenueReport as List<ServiceRevenueReportDto> ?? new();
+}
+
+<h2 class="mb-3">Klinik Yönetim Paneli</h2>
+@if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+
+@if (clinic != null)
+{
+    <div class="alert alert-info">
+        <strong>@clinic.Name</strong> — @clinic.Address | Tel: @clinic.Phone | Çalışma: @clinic.OpeningTime.ToString(@"hh\:mm") - @clinic.ClosingTime.ToString(@"hh\:mm")
+    </div>
+}
+
+<div class="row g-4">
+    <div class="col-md-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header fw-bold">Klinik Hizmetleri</div>
+            <div class="card-body">
+                <form asp-action="AddService" method="post" class="row g-2 mb-3">
+                    <div class="col-md-5"><input name="name" class="form-control form-control-sm" placeholder="Hizmet adı" required /></div>
+                    <div class="col-md-3"><input name="durationMinutes" type="number" class="form-control form-control-sm" value="30" min="5" required /></div>
+                    <div class="col-md-2"><input name="price" type="number" step="0.01" class="form-control form-control-sm" placeholder="₺" required /></div>
+                    <div class="col-md-2"><button class="btn btn-primary btn-sm w-100">Ekle</button></div>
+                </form>
+                <table class="table table-sm">
+                    <thead><tr><th>Hizmet</th><th>Süre</th><th>Ücret</th><th></th></tr></thead>
+                    <tbody>
+                    @foreach (var s in services)
+                    {
+                        <tr>
+                            <td>@s.Name</td>
+                            <td>@s.DurationMinutes dk</td>
+                            <td>@s.Price.ToString("N2") ₺</td>
+                            <td class="text-end">
+                                <form asp-action="DeleteService" method="post" class="d-inline">
+                                    <input type="hidden" name="id" value="@s.Id" />
+                                    <button class="btn btn-outline-danger btn-sm">Sil</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header fw-bold">Veteriner Hekimler</div>
+            <div class="card-body">
+                <form asp-action="AddVeterinarian" method="post" class="mb-3">
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6"><input name="fullName" class="form-control form-control-sm" placeholder="Ad Soyad" required /></div>
+                        <div class="col-md-6"><input name="email" type="email" class="form-control form-control-sm" placeholder="E-posta" required /></div>
+                        <div class="col-md-6"><input name="specialization" class="form-control form-control-sm" placeholder="Uzmanlık Alanı" required /></div>
+                        <div class="col-md-6"><input name="phone" class="form-control form-control-sm" placeholder="Telefon" /></div>
+                    </div>
+                    <div class="mb-2 small">
+                        @foreach (var s in services)
+                        {
+                            <label class="me-2"><input type="checkbox" name="serviceIds" value="@s.Id" checked /> @s.Name</label>
+                        }
+                    </div>
+                    <button class="btn btn-success btn-sm">Hekim Ekle (Hafta İçi 09:00-18:00)</button>
+                </form>
+                <ul class="list-group list-group-flush small">
+                    @foreach (var v in vets)
+                    {
+                        <li class="list-group-item px-0">
+                            <strong>@v.FullName</strong> (@v.Specialization) —
+                            <span class="text-muted">@string.Join(", ", v.VeterinarianServices.Select(vs => vs.ClinicService?.Name))</span>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12">
+        <div class="card shadow-sm">
+            <div class="card-header fw-bold">Hizmet Bazlı Randevu ve Gelir Raporu (LINQ)</div>
+            <div class="card-body">
+                <table class="table table-striped table-sm mb-0">
+                    <thead><tr><th>Hizmet Adı</th><th>Onaylı/Tamamlanan Randevu</th><th>Toplam Gelir</th></tr></thead>
+                    <tbody>
+                    @foreach (var r in report)
+                    {
+                        <tr><td>@r.ServiceName</td><td>@r.AppointmentCount</td><td>@r.TotalRevenue.ToString("N2") ₺</td></tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

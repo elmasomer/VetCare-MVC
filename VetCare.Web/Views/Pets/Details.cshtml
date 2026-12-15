@@ -1,0 +1,56 @@
+﻿@model VetCare.Web.Models.Entities.Pet
+@{
+    ViewData["Title"] = Model.Name + " - Sağlık Kaydı";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>@Model.Name (@Model.Species - @Model.Breed)</h2>
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Listeye Dön</a>
+</div>
+@if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header fw-bold">Aşı Kaydı Ekle</div>
+    <div class="card-body">
+        <form asp-action="AddVaccination" method="post" class="row g-2">
+            <input type="hidden" name="petId" value="@Model.Id" />
+            <div class="col-md-3"><input name="vaccineName" class="form-control form-control-sm" placeholder="Aşı Adı" required /></div>
+            <div class="col-md-2"><input name="administeredDate" type="date" class="form-control form-control-sm" required /></div>
+            <div class="col-md-2"><input name="nextDueDate" type="date" class="form-control form-control-sm" /></div>
+            <div class="col-md-3"><input name="notes" class="form-control form-control-sm" placeholder="Not" /></div>
+            <div class="col-md-2"><button class="btn btn-success btn-sm w-100">Aşı Ekle</button></div>
+        </form>
+    </div>
+</div>
+
+<h5>Aşı Geçmişi ve Yaklaşan Takvim</h5>
+<table class="table table-sm table-bordered mb-4">
+    <thead><tr><th>Aşı Adı</th><th>Yapıldığı Tarih</th><th>Sonraki Tarih</th><th>Not</th></tr></thead>
+    <tbody>
+    @foreach (var v in Model.Vaccinations.OrderByDescending(x => x.AdministeredDate))
+    {
+        <tr>
+            <td>@v.VaccineName</td>
+            <td>@v.AdministeredDate.ToString("dd.MM.yyyy")</td>
+            <td>@(v.NextDueDate?.ToString("dd.MM.yyyy") ?? "-")</td>
+            <td>@v.Notes</td>
+        </tr>
+    }
+    </tbody>
+</table>
+
+<h5>Muayene Geçmişi</h5>
+<table class="table table-sm table-bordered">
+    <thead><tr><th>Tarih</th><th>Hizmet</th><th>Durum</th><th>Hekim Muayene Notu</th></tr></thead>
+    <tbody>
+    @foreach (var a in Model.Appointments.OrderByDescending(x => x.AppointmentDateTime))
+    {
+        <tr>
+            <td>@a.AppointmentDateTime.ToString("dd.MM.yyyy HH:mm")</td>
+            <td>@a.ClinicService?.Name</td>
+            <td>@a.Status</td>
+            <td>@(a.ExaminationNote ?? "-")</td>
+        </tr>
+    }
+    </tbody>
+</table>
