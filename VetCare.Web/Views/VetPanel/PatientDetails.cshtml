@@ -1,0 +1,67 @@
+﻿@model VetCare.Web.Models.Entities.Pet
+@using VetCare.Web.Models.Enums
+@{
+    ViewData["Title"] = Model.Name + " - Hasta Geçmişi";
+    var history = Model.Appointments
+        .Where(x => x.Status == AppointmentStatus.Completed || !string.IsNullOrWhiteSpace(x.ExaminationNote))
+        .OrderByDescending(x => x.AppointmentDateTime)
+        .ToList();
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>@Model.Name <span class="text-muted fs-5">(@Model.Species - @Model.Breed)</span></h2>
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Randevu Listesine Dön</a>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body py-2 small">
+        <strong>Tür:</strong> @Model.Species &nbsp;|&nbsp;
+        <strong>Irk:</strong> @Model.Breed &nbsp;|&nbsp;
+        <strong>Doğum Tarihi:</strong> @Model.BirthDate.ToString("dd.MM.yyyy") &nbsp;|&nbsp;
+        <strong>Kilo:</strong> @Model.WeightKg kg
+    </div>
+</div>
+
+<h5>Aşı Geçmişi ve Yaklaşan Takvim</h5>
+<table class="table table-sm table-bordered align-middle mb-4">
+    <thead class="table-light">
+        <tr><th>Aşı Adı</th><th>Yapıldığı Tarih</th><th>Sonraki Doz Tarihi</th><th>Not</th></tr>
+    </thead>
+    <tbody>
+    @if (!Model.Vaccinations.Any())
+    {
+        <tr><td colspan="4" class="text-muted small">Henüz aşı kaydı bulunmuyor.</td></tr>
+    }
+    @foreach (var v in Model.Vaccinations.OrderByDescending(x => x.AdministeredDate))
+    {
+        <tr>
+            <td>@v.VaccineName</td>
+            <td>@v.AdministeredDate.ToString("dd.MM.yyyy")</td>
+            <td>@(v.NextDueDate?.ToString("dd.MM.yyyy") ?? "-")</td>
+            <td>@(string.IsNullOrWhiteSpace(v.Notes) ? "-" : v.Notes)</td>
+        </tr>
+    }
+    </tbody>
+</table>
+
+<h5>Muayene Geçmişi</h5>
+<table class="table table-sm table-bordered align-middle">
+    <thead class="table-light">
+        <tr><th>Tarih</th><th>Hizmet</th><th>Hekim</th><th>Muayene Notu</th></tr>
+    </thead>
+    <tbody>
+    @if (!history.Any())
+    {
+        <tr><td colspan="4" class="text-muted small">Tamamlanmış muayene kaydı bulunmuyor.</td></tr>
+    }
+    @foreach (var a in history)
+    {
+        <tr>
+            <td>@a.AppointmentDateTime.ToString("dd.MM.yyyy HH:mm")</td>
+            <td>@a.ClinicService?.Name</td>
+            <td>@a.Veterinarian?.FullName</td>
+            <td>@(string.IsNullOrWhiteSpace(a.ExaminationNote) ? "-" : a.ExaminationNote)</td>
+        </tr>
+    }
+    </tbody>
+</table>

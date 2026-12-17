@@ -1,11 +1,30 @@
-﻿@using VetCare.Web.Models.Entities
+﻿@using System.Globalization
+@using VetCare.Web.Models.Entities
 @using VetCare.Web.Models.DTOs
+@using VetCare.Web.Models.Enums
 @{
     ViewData["Title"] = "Yönetim Paneli";
     var clinic = ViewBag.Clinic as Clinic;
     var services = ViewBag.Services as List<ClinicService> ?? new();
     var vets = ViewBag.Veterinarians as List<Veterinarian> ?? new();
+    var appointments = ViewBag.Appointments as List<Appointment> ?? new();
     var report = ViewBag.RevenueReport as List<ServiceRevenueReportDto> ?? new();
+    var orderedDays = new[]
+    {
+        DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday,
+        DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday
+    };
+    string DayToTr(DayOfWeek d) => d switch
+    {
+        DayOfWeek.Monday => "Pazartesi",
+        DayOfWeek.Tuesday => "Salı",
+        DayOfWeek.Wednesday => "Çarşamba",
+        DayOfWeek.Thursday => "Perşembe",
+        DayOfWeek.Friday => "Cuma",
+        DayOfWeek.Saturday => "Cumartesi",
+        DayOfWeek.Sunday => "Pazar",
+        _ => d.ToString()
+    };
 }
 
 <h2 class="mb-3">Klinik Yönetim Paneli</h2>
@@ -15,23 +34,69 @@
 @if (clinic != null)
 {
     <div class="alert alert-info">
-        <strong>@clinic.Name</strong> — @clinic.Address | Tel: @clinic.Phone | Çalışma: @clinic.OpeningTime.ToString(@"hh\:mm") - @clinic.ClosingTime.ToString(@"hh\:mm")
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <strong>@clinic.Name</strong> — @clinic.Address | Tel: @clinic.Phone | Çalışma: @clinic.OpeningTime.ToString(@"hh\:mm") - @clinic.ClosingTime.ToString(@"hh\:mm")
+            </div>
+            <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="collapse" data-bs-target="#editClinicForm">Klinik Bilgilerini Düzenle</button>
+        </div>
+        <div class="collapse mt-3 pt-3 border-top border-info-subtle" id="editClinicForm">
+            <form asp-action="UpdateClinic" method="post" class="row g-2 align-items-end">
+                <input type="hidden" name="id" value="@clinic.Id" />
+                <div class="col-md-3">
+                    <label class="form-label small mb-1">Klinik Adı</label>
+                    <input name="name" value="@clinic.Name" class="form-control form-control-sm" data-val="true" data-val-required="Klinik adı zorunludur." data-val-length="En fazla 150 karakter." data-val-length-max="150" />
+                    <span class="text-danger small" data-valmsg-for="name" data-valmsg-replace="true"></span>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small mb-1">Adres</label>
+                    <input name="address" value="@clinic.Address" class="form-control form-control-sm" data-val="true" data-val-required="Adres zorunludur." data-val-length="En fazla 300 karakter." data-val-length-max="300" />
+                    <span class="text-danger small" data-valmsg-for="address" data-valmsg-replace="true"></span>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small mb-1">Telefon</label>
+                    <input name="phone" value="@clinic.Phone" class="form-control form-control-sm" data-val="true" data-val-required="Telefon zorunludur." data-val-length="En fazla 20 karakter." data-val-length-max="20" />
+                    <span class="text-danger small" data-valmsg-for="phone" data-valmsg-replace="true"></span>
+                </div>
+                <div class="col-md-1">
+                    <label class="form-label small mb-1">Açılış</label>
+                    <input name="openingTime" type="time" value="@clinic.OpeningTime.ToString(@"hh\:mm")" class="form-control form-control-sm" required />
+                </div>
+                <div class="col-md-1">
+                    <label class="form-label small mb-1">Kapanış</label>
+                    <input name="closingTime" type="time" value="@clinic.ClosingTime.ToString(@"hh\:mm")" class="form-control form-control-sm" required />
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-success btn-sm w-100">Kaydet</button>
+                </div>
+            </form>
+        </div>
     </div>
 }
 
 <div class="row g-4">
-    <div class="col-md-6">
+    <div class="col-lg-5">
         <div class="card shadow-sm h-100">
             <div class="card-header fw-bold">Klinik Hizmetleri</div>
             <div class="card-body">
                 <form asp-action="AddService" method="post" class="row g-2 mb-3">
-                    <div class="col-md-5"><input name="name" class="form-control form-control-sm" placeholder="Hizmet adı" required /></div>
-                    <div class="col-md-3"><input name="durationMinutes" type="number" class="form-control form-control-sm" value="30" min="5" required /></div>
-                    <div class="col-md-2"><input name="price" type="number" step="0.01" class="form-control form-control-sm" placeholder="₺" required /></div>
-                    <div class="col-md-2"><button class="btn btn-primary btn-sm w-100">Ekle</button></div>
+                    <div class="col-md-5">
+                        <input name="name" class="form-control form-control-sm" placeholder="Hizmet adı" data-val="true" data-val-required="Hizmet adı zorunludur." data-val-length="En fazla 100 karakter." data-val-length-max="100" />
+                        <span class="text-danger small" data-valmsg-for="name" data-valmsg-replace="true"></span>
+                    </div>
+                    <div class="col-md-3">
+                        <input name="durationMinutes" type="number" class="form-control form-control-sm" value="30" data-val="true" data-val-required="Süre zorunludur." data-val-range="5-480 dk." data-val-range-min="5" data-val-range-max="480" />
+                        <span class="text-danger small" data-valmsg-for="durationMinutes" data-valmsg-replace="true"></span>
+                    </div>
+                    <div class="col-md-2">
+                        <input name="price" type="number" step="0.01" class="form-control form-control-sm" placeholder="₺" data-val="true" data-val-required="Ücret zorunludur." data-val-range="Geçersiz." data-val-range-min="0" data-val-range-max="100000" />
+                        <span class="text-danger small" data-valmsg-for="price" data-valmsg-replace="true"></span>
+                    </div>
+                    <div class="col-md-2"><button type="submit" class="btn btn-primary btn-sm w-100">Ekle</button></div>
+                    <div class="col-12"><input name="description" class="form-control form-control-sm" placeholder="Açıklama (opsiyonel)" data-val="true" data-val-length="En fazla 500 karakter." data-val-length-max="500" /></div>
                 </form>
-                <table class="table table-sm">
-                    <thead><tr><th>Hizmet</th><th>Süre</th><th>Ücret</th><th></th></tr></thead>
+                <table class="table table-sm align-middle">
+                    <thead><tr><th>Hizmet</th><th>Süre</th><th>Ücret</th><th class="text-end">İşlem</th></tr></thead>
                     <tbody>
                     @foreach (var s in services)
                     {
@@ -39,10 +104,32 @@
                             <td>@s.Name</td>
                             <td>@s.DurationMinutes dk</td>
                             <td>@s.Price.ToString("N2") ₺</td>
-                            <td class="text-end">
-                                <form asp-action="DeleteService" method="post" class="d-inline">
+                            <td class="text-end text-nowrap">
+                                <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" data-bs-toggle="collapse" data-bs-target="#editSvc-@s.Id">Düzenle</button>
+                                <form asp-action="DeleteService" method="post" class="d-inline" onsubmit="return confirm('Bu hizmeti silmek istediğinize emin misiniz?');">
                                     <input type="hidden" name="id" value="@s.Id" />
-                                    <button class="btn btn-outline-danger btn-sm">Sil</button>
+                                    <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-2">Sil</button>
+                                </form>
+                            </td>
+                        </tr>
+                        <tr class="collapse" id="editSvc-@s.Id">
+                            <td colspan="4" class="bg-light">
+                                <form asp-action="UpdateService" method="post" class="row g-2 align-items-start py-1">
+                                    <input type="hidden" name="id" value="@s.Id" />
+                                    <div class="col-md-4">
+                                        <input name="name" value="@s.Name" class="form-control form-control-sm" data-val="true" data-val-required="Zorunlu." data-val-length="En fazla 100." data-val-length-max="100" />
+                                        <span class="text-danger small" data-valmsg-for="name" data-valmsg-replace="true"></span>
+                                    </div>
+                                    <div class="col-md-2">
+                                        <input name="durationMinutes" type="number" value="@s.DurationMinutes" class="form-control form-control-sm" data-val="true" data-val-required="Zorunlu." data-val-range="5-480" data-val-range-min="5" data-val-range-max="480" />
+                                        <span class="text-danger small" data-valmsg-for="durationMinutes" data-valmsg-replace="true"></span>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <input name="price" type="number" step="0.01" value="@s.Price.ToString("0.00", CultureInfo.InvariantCulture)" class="form-control form-control-sm" data-val="true" data-val-required="Zorunlu." data-val-range="0-100000" data-val-range-min="0" data-val-range-max="100000" />
+                                        <span class="text-danger small" data-valmsg-for="price" data-valmsg-replace="true"></span>
+                                    </div>
+                                    <div class="col-md-3"><button type="submit" class="btn btn-success btn-sm w-100">Kaydet</button></div>
+                                    <div class="col-12"><input name="description" value="@s.Description" class="form-control form-control-sm" placeholder="Açıklama (opsiyonel)" /></div>
                                 </form>
                             </td>
                         </tr>
@@ -52,17 +139,27 @@
             </div>
         </div>
     </div>
-
-    <div class="col-md-6">
+    <div class="col-lg-7">
         <div class="card shadow-sm h-100">
-            <div class="card-header fw-bold">Veteriner Hekimler</div>
+            <div class="card-header fw-bold">Veteriner Hekimler ve Müsaitlik Saatleri</div>
             <div class="card-body">
                 <form asp-action="AddVeterinarian" method="post" class="mb-3">
                     <div class="row g-2 mb-2">
-                        <div class="col-md-6"><input name="fullName" class="form-control form-control-sm" placeholder="Ad Soyad" required /></div>
-                        <div class="col-md-6"><input name="email" type="email" class="form-control form-control-sm" placeholder="E-posta" required /></div>
-                        <div class="col-md-6"><input name="specialization" class="form-control form-control-sm" placeholder="Uzmanlık Alanı" required /></div>
-                        <div class="col-md-6"><input name="phone" class="form-control form-control-sm" placeholder="Telefon" /></div>
+                        <div class="col-md-6">
+                            <input name="fullName" class="form-control form-control-sm" placeholder="Ad Soyad" data-val="true" data-val-required="Ad soyad zorunludur." data-val-length="En fazla 120 karakter." data-val-length-max="120" />
+                            <span class="text-danger small" data-valmsg-for="fullName" data-valmsg-replace="true"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <input name="email" type="email" class="form-control form-control-sm" placeholder="E-posta" data-val="true" data-val-required="E-posta zorunludur." data-val-email="Geçerli e-posta girin." />
+                            <span class="text-danger small" data-valmsg-for="email" data-valmsg-replace="true"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <input name="specialization" class="form-control form-control-sm" placeholder="Uzmanlık Alanı" data-val="true" data-val-required="Uzmanlık alanı zorunludur." data-val-length="En fazla 200 karakter." data-val-length-max="200" />
+                            <span class="text-danger small" data-valmsg-for="specialization" data-valmsg-replace="true"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <input name="phone" class="form-control form-control-sm" placeholder="Telefon" />
+                        </div>
                     </div>
                     <div class="mb-2 small">
                         @foreach (var s in services)
@@ -70,17 +167,126 @@
                             <label class="me-2"><input type="checkbox" name="serviceIds" value="@s.Id" checked /> @s.Name</label>
                         }
                     </div>
-                    <button class="btn btn-success btn-sm">Hekim Ekle (Hafta İçi 09:00-18:00)</button>
+                    <button type="submit" class="btn btn-success btn-sm">Hekim Ekle (Varsayılan: H.İçi 09:00-18:00)</button>
                 </form>
                 <ul class="list-group list-group-flush small">
                     @foreach (var v in vets)
                     {
+                        var assignedIds = v.VeterinarianServices.Select(vs => vs.ClinicServiceId).ToHashSet();
+                        var orderedAvails = v.Availabilities.OrderBy(a => ((int)a.DayOfWeek + 6) % 7).ThenBy(a => a.StartTime).ToList();
                         <li class="list-group-item px-0">
-                            <strong>@v.FullName</strong> (@v.Specialization) —
-                            <span class="text-muted">@string.Join(", ", v.VeterinarianServices.Select(vs => vs.ClinicService?.Name))</span>
+                            <div class="d-flex justify-content-between align-items-start gap-2">
+                                <div>
+                                    <strong>@v.FullName</strong> (@v.Specialization) —
+                                    <span class="text-muted">@string.Join(", ", v.VeterinarianServices.Select(vs => vs.ClinicService?.Name))</span>
+                                </div>
+                                <div class="text-nowrap">
+                                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-bs-toggle="collapse" data-bs-target="#availVet-@v.Id">Saatler (@orderedAvails.Count)</button>
+                                    <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" data-bs-toggle="collapse" data-bs-target="#editVet-@v.Id">Düzenle</button>
+                                    <form asp-action="DeleteVeterinarian" method="post" class="d-inline" onsubmit="return confirm('Bu veteriner hekimi silmek istediğinize emin misiniz?');">
+                                        <input type="hidden" name="id" value="@v.Id" />
+                                        <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-2">Sil</button>
+                                    </form>
+                                </div>
+                            </div>
+                            <div class="collapse mt-2 p-2 bg-light rounded" id="editVet-@v.Id">
+                                <form asp-action="UpdateVeterinarian" method="post">
+                                    <input type="hidden" name="id" value="@v.Id" />
+                                    <div class="row g-2 mb-2">
+                                        <div class="col-md-4">
+                                            <input name="fullName" value="@v.FullName" class="form-control form-control-sm" data-val="true" data-val-required="Zorunlu." />
+                                            <span class="text-danger small" data-valmsg-for="fullName" data-valmsg-replace="true"></span>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <input name="specialization" value="@v.Specialization" class="form-control form-control-sm" data-val="true" data-val-required="Zorunlu." />
+                                            <span class="text-danger small" data-valmsg-for="specialization" data-valmsg-replace="true"></span>
+                                        </div>
+                                        <div class="col-md-4"><input name="phone" value="@v.Phone" class="form-control form-control-sm" placeholder="Telefon" /></div>
+                                    </div>
+                                    <div class="mb-2">
+                                        @foreach (var s in services)
+                                        {
+                                            <label class="me-2"><input type="checkbox" name="serviceIds" value="@s.Id" checked="@(assignedIds.Contains(s.Id))" /> @s.Name</label>
+                                        }
+                                    </div>
+                                    <button type="submit" class="btn btn-success btn-sm py-0 px-3">Kaydet</button>
+                                </form>
+                            </div>
+                            <div class="collapse mt-2 p-2 bg-light border rounded" id="availVet-@v.Id">
+                                <div class="fw-semibold mb-2">Çalışma Saatleri — @v.FullName</div>
+                                @foreach (var av in orderedAvails)
+                                {
+                                    <form asp-action="UpdateAvailability" method="post" class="row g-1 align-items-center mb-1">
+                                        <input type="hidden" name="id" value="@av.Id" />
+                                        <div class="col-4">
+                                            <select name="dayOfWeek" class="form-select form-select-sm">
+                                                @foreach (var d in orderedDays)
+                                                {
+                                                    <option value="@((int)d)" selected="@(av.DayOfWeek == d)">@DayToTr(d)</option>
+                                                }
+                                            </select>
+                                        </div>
+                                        <div class="col-3"><input type="time" name="startTime" value="@av.StartTime.ToString(@"hh\:mm")" class="form-control form-control-sm" required /></div>
+                                        <div class="col-3"><input type="time" name="endTime" value="@av.EndTime.ToString(@"hh\:mm")" class="form-control form-control-sm" required /></div>
+                                        <div class="col-2 d-flex gap-1">
+                                            <button type="submit" class="btn btn-success btn-sm py-0 px-2" title="Güncelle">Kaydet</button>
+                                            <button type="submit" formaction="@Url.Action("DeleteAvailability", "Admin")" class="btn btn-outline-danger btn-sm py-0 px-2" title="Sil" onclick="return confirm('Bu çalışma saatini silmek istediğinize emin misiniz?');">Sil</button>
+                                        </div>
+                                    </form>
+                                }
+                                <hr class="my-2" />
+                                <form asp-action="AddAvailability" method="post" class="row g-1 align-items-center">
+                                    <input type="hidden" name="veterinarianId" value="@v.Id" />
+                                    <div class="col-4">
+                                        <select name="dayOfWeek" class="form-select form-select-sm">
+                                            @foreach (var d in orderedDays)
+                                            {
+                                                <option value="@((int)d)">@DayToTr(d)</option>
+                                            }
+                                        </select>
+                                    </div>
+                                    <div class="col-3"><input type="time" name="startTime" value="09:00" class="form-control form-control-sm" required /></div>
+                                    <div class="col-3"><input type="time" name="endTime" value="18:00" class="form-control form-control-sm" required /></div>
+                                    <div class="col-2"><button type="submit" class="btn btn-primary btn-sm w-100 py-0">+ Ekle</button></div>
+                                </form>
+                            </div>
                         </li>
                     }
                 </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12">
+        <div class="card shadow-sm">
+            <div class="card-header fw-bold d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span>Tüm Randevular</span>
+                <span class="text-muted fw-normal small">Onay ve red işlemleri yalnızca ilgili veteriner hekim panelinden yapılır.</span>
+            </div>
+            <div class="card-body table-responsive">
+                <table class="table table-bordered table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>Tarih</th><th>Hayvan</th><th>Hizmet</th><th>Hekim</th><th>Ücret</th><th>Durum</th><th>Muayene Notu</th></tr>
+                    </thead>
+                    <tbody>
+                    @if (!appointments.Any())
+                    {
+                        <tr><td colspan="7" class="text-muted small text-center">Henüz randevu kaydı bulunmuyor.</td></tr>
+                    }
+                    @foreach (var a in appointments)
+                    {
+                        <tr>
+                            <td>@a.AppointmentDateTime.ToString("dd.MM.yyyy HH:mm")</td>
+                            <td>@a.Pet?.Name</td>
+                            <td>@a.ClinicService?.Name</td>
+                            <td>@a.Veterinarian?.FullName</td>
+                            <td>@a.Price.ToString("N2") ₺</td>
+                            <td><span class="badge @a.Status.ToBadgeClass()">@a.Status.ToTurkish()</span></td>
+                            <td>@(string.IsNullOrWhiteSpace(a.ExaminationNote) ? "-" : a.ExaminationNote)</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
             </div>
         </div>
     </div>
@@ -102,3 +308,7 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

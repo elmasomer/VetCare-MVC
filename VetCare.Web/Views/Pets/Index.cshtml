@@ -1,6 +1,8 @@
-﻿@model List<VetCare.Web.Models.Entities.Pet>
+﻿@using System.Globalization
+@model List<VetCare.Web.Models.Entities.Pet>
 @{
     ViewData["Title"] = "Evcil Hayvanlarım";
+    string todayStr = DateTime.Today.ToString("yyyy-MM-dd");
 }
 
 <h2 class="mb-3">Evcil Hayvanlarım</h2>
@@ -10,13 +12,28 @@
 <div class="card shadow-sm mb-4">
     <div class="card-header fw-bold">Yeni Evcil Hayvan Ekle</div>
     <div class="card-body">
-        <form asp-action="Create" method="post" class="row g-2">
-            <div class="col-md-2"><input name="name" class="form-control form-control-sm" placeholder="Adı (ör. Pamuk)" required /></div>
-            <div class="col-md-2"><input name="species" class="form-control form-control-sm" placeholder="Tür (Kedi/Köpek)" required /></div>
-            <div class="col-md-2"><input name="breed" class="form-control form-control-sm" placeholder="Irk" required /></div>
-            <div class="col-md-2"><input name="birthDate" type="date" class="form-control form-control-sm" required /></div>
-            <div class="col-md-2"><input name="weightKg" type="number" step="0.1" class="form-control form-control-sm" placeholder="Kilo (kg)" value="4.0" required /></div>
-            <div class="col-md-2"><button class="btn btn-primary btn-sm w-100">Kaydet</button></div>
+        <form asp-action="Create" method="post" class="row g-2 align-items-start">
+            <div class="col-md-2">
+                <input name="name" class="form-control form-control-sm" placeholder="Adı (ör. Pamuk)" data-val="true" data-val-required="Ad zorunludur." data-val-length="En fazla 80 karakter." data-val-length-max="80" />
+                <span class="text-danger small" data-valmsg-for="name" data-valmsg-replace="true"></span>
+            </div>
+            <div class="col-md-2">
+                <input name="species" class="form-control form-control-sm" placeholder="Tür (Kedi/Köpek)" data-val="true" data-val-required="Tür zorunludur." data-val-length="En fazla 50 karakter." data-val-length-max="50" />
+                <span class="text-danger small" data-valmsg-for="species" data-valmsg-replace="true"></span>
+            </div>
+            <div class="col-md-2">
+                <input name="breed" class="form-control form-control-sm" placeholder="Irk" data-val="true" data-val-required="Irk zorunludur." data-val-length="En fazla 80 karakter." data-val-length-max="80" />
+                <span class="text-danger small" data-valmsg-for="breed" data-valmsg-replace="true"></span>
+            </div>
+            <div class="col-md-2">
+                <input name="birthDate" type="date" max="@todayStr" class="form-control form-control-sm" data-val="true" data-val-required="Doğum tarihi zorunludur." />
+                <span class="text-danger small" data-valmsg-for="birthDate" data-valmsg-replace="true"></span>
+            </div>
+            <div class="col-md-2">
+                <input name="weightKg" type="number" step="0.1" class="form-control form-control-sm" placeholder="Kilo (kg)" value="4.0" data-val="true" data-val-required="Kilo zorunludur." data-val-number="Geçerli bir sayı girin." data-val-range="0.1 - 200 kg arası." data-val-range-min="0.1" data-val-range-max="200" />
+                <span class="text-danger small" data-valmsg-for="weightKg" data-valmsg-replace="true"></span>
+            </div>
+            <div class="col-md-2"><button type="submit" class="btn btn-primary btn-sm w-100">Kaydet</button></div>
         </form>
     </div>
 </div>
@@ -30,12 +47,43 @@
                 <h5 class="card-title">@pet.Name <span class="badge bg-info text-dark">@pet.Species</span></h5>
                 <p class="card-text small text-muted mb-2">Irk: @pet.Breed | Kilo: @pet.WeightKg kg | Doğum: @pet.BirthDate.ToString("dd.MM.yyyy")</p>
                 <a asp-action="Details" asp-route-id="@pet.Id" class="btn btn-outline-primary btn-sm">Aşı & Muayene Geçmişi</a>
-                <form asp-action="Delete" method="post" class="d-inline">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#editPet-@pet.Id">Düzenle</button>
+                <form asp-action="Delete" method="post" class="d-inline" onsubmit="return confirm('Bu kaydı silmek istediğinize emin misiniz?');">
                     <input type="hidden" name="id" value="@pet.Id" />
-                    <button class="btn btn-outline-danger btn-sm">Sil</button>
+                    <button type="submit" class="btn btn-outline-danger btn-sm">Sil</button>
                 </form>
+                <div class="collapse mt-3 pt-2 border-top" id="editPet-@pet.Id">
+                    <form asp-action="Update" method="post" class="row g-2">
+                        <input type="hidden" name="id" value="@pet.Id" />
+                        <div class="col-6">
+                            <input name="name" value="@pet.Name" class="form-control form-control-sm" placeholder="Adı" data-val="true" data-val-required="Zorunlu." data-val-length="En fazla 80." data-val-length-max="80" />
+                            <span class="text-danger small" data-valmsg-for="name" data-valmsg-replace="true"></span>
+                        </div>
+                        <div class="col-6">
+                            <input name="species" value="@pet.Species" class="form-control form-control-sm" placeholder="Tür" data-val="true" data-val-required="Zorunlu." data-val-length="En fazla 50." data-val-length-max="50" />
+                            <span class="text-danger small" data-valmsg-for="species" data-valmsg-replace="true"></span>
+                        </div>
+                        <div class="col-6">
+                            <input name="breed" value="@pet.Breed" class="form-control form-control-sm" placeholder="Irk" data-val="true" data-val-required="Zorunlu." data-val-length="En fazla 80." data-val-length-max="80" />
+                            <span class="text-danger small" data-valmsg-for="breed" data-valmsg-replace="true"></span>
+                        </div>
+                        <div class="col-6">
+                            <input name="weightKg" type="number" step="0.1" value="@pet.WeightKg.ToString("0.0", CultureInfo.InvariantCulture)" class="form-control form-control-sm" data-val="true" data-val-required="Zorunlu." data-val-number="Geçersiz." data-val-range="0.1 - 200." data-val-range-min="0.1" data-val-range-max="200" />
+                            <span class="text-danger small" data-valmsg-for="weightKg" data-valmsg-replace="true"></span>
+                        </div>
+                        <div class="col-8">
+                            <input name="birthDate" type="date" max="@todayStr" value="@pet.BirthDate.ToString("yyyy-MM-dd")" class="form-control form-control-sm" data-val="true" data-val-required="Zorunlu." />
+                            <span class="text-danger small" data-valmsg-for="birthDate" data-valmsg-replace="true"></span>
+                        </div>
+                        <div class="col-4"><button type="submit" class="btn btn-success btn-sm w-100">Kaydet</button></div>
+                    </form>
+                </div>
             </div>
         </div>
     </div>
 }
 </div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

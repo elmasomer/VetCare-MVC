@@ -20,6 +20,7 @@ public class AppointmentService : IAppointmentService
 
         var dayStart = DateTime.SpecifyKind(date.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
         var dayEnd = dayStart.AddDays(1);
+        var nowLocalAsUtc = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Utc);
 
         var vets = await _context.Veterinarians
             .Where(v => v.VeterinarianServices.Any(vs => vs.ClinicServiceId == clinicServiceId))
@@ -48,7 +49,7 @@ public class AppointmentService : IAppointmentService
                         slotStart < e.AppointmentDateTime.AddMinutes(e.DurationMinutes) &&
                         slotEnd > e.AppointmentDateTime);
 
-                    if (!hasConflict)
+                    if (slotStart > nowLocalAsUtc && !hasConflict)
                     {
                         slots.Add(new AvailableSlotDto
                         {
@@ -85,6 +86,10 @@ public class AppointmentService : IAppointmentService
 
         var reqStart = DateTime.SpecifyKind(request.AppointmentDateTime, DateTimeKind.Utc);
         var reqEnd = reqStart.AddMinutes(service.DurationMinutes);
+        var nowLocalAsUtc = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Utc);
+
+        if (reqStart <= nowLocalAsUtc)
+            return new AppointmentResultDto { Success = false, Message = "Geçmiş bir tarih veya saate randevu oluşturulamaz." };
 
         bool isWithinAvailability = vet.Availabilities.Any(a =>
             a.DayOfWeek == reqStart.DayOfWeek &&
@@ -95,16 +100,29 @@ public class AppointmentService : IAppointmentService
             return new AppointmentResultDto { Success = false, Message = "Seçilen gün ve saat hekimin çalışma aralığı dışındadır." };
 
         var dayStart = DateTime.SpecifyKind(reqStart.Date, DateTimeKind.Utc);
+        var dayEnd = dayStart.AddDays(1);
+
         var existingAppointments = await _context.Appointments
             .Where(a => a.VeterinarianId == request.VeterinarianId &&
                         a.AppointmentDateTime >= dayStart &&
-                        a.AppointmentDateTime < dayStart.AddDays(1) &&
+                        a.AppointmentDateTime < dayEnd &&
                         a.Status != AppointmentStatus.Cancelled &&
                         a.Status != AppointmentStatus.Rejected)
             .ToListAsync();
 
         if (existingAppointments.Any(a => reqStart < a.AppointmentDateTime.AddMinutes(a.DurationMinutes) && reqEnd > a.AppointmentDateTime))
             return new AppointmentResultDto { Success = false, Message = "Seçilen saat aralığında hekimin başka bir randevusu var." };
+
+        var existingPetAppointments = await _context.Appointments
+            .Where(a => a.PetId == request.PetId &&
+                        a.AppointmentDateTime >= dayStart &&
+                        a.AppointmentDateTime < dayEnd &&
+                        a.Status != AppointmentStatus.Cancelled &&
+                        a.Status != AppointmentStatus.Rejected)
+            .ToListAsync();
+
+        if (existingPetAppointments.Any(a => reqStart < a.AppointmentDateTime.AddMinutes(a.DurationMinutes) && reqEnd > a.AppointmentDateTime))
+            return new AppointmentResultDto { Success = false, Message = "Bu evcil hayvanın seçilen saat aralığında zaten başka bir randevusu var." };
 
         var appointment = new Appointment
         {

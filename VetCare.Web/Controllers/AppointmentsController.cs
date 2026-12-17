@@ -27,7 +27,14 @@ public class AppointmentsController : Controller
     public async Task<IActionResult> Index(int? serviceId, DateOnly? date)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
-        var selectedDate = date ?? DateOnly.FromDateTime(DateTime.Today.AddDays(1));
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var selectedDate = date.HasValue && date.Value >= today ? date.Value : today.AddDays(1);
+        if (!date.HasValue)
+        {
+            while (selectedDate.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+                selectedDate = selectedDate.AddDays(1);
+        }
+
         var services = await _context.ClinicServices.OrderBy(s => s.Name).ToListAsync();
         var selectedServiceId = serviceId ?? services.FirstOrDefault()?.Id ?? 0;
 
@@ -44,7 +51,8 @@ public class AppointmentsController : Controller
             .Include(a => a.Veterinarian)
             .Include(a => a.ClinicService)
             .Where(a => a.Pet != null && a.Pet.OwnerId == userId)
-            .OrderByDescending(a => a.AppointmentDateTime)
+            .OrderByDescending(a => a.CreatedAt)
+            .ThenByDescending(a => a.Id)
             .ToListAsync();
 
         return View(myAppointments);
@@ -78,6 +86,21 @@ public class AppointmentsController : Controller
             app.Status = AppointmentStatus.Cancelled;
             await _context.SaveChangesAsync();
             TempData["Success"] = "Randevu iptal edildi.";
+        }
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+        var app = await _context.Appointments.Include(a => a.Pet).FirstOrDefaultAsync(a => a.Id == id && a.Pet != null && a.Pet.OwnerId == userId);
+        if (app is not null && (app.Status == AppointmentStatus.Rejected || app.Status == AppointmentStatus.Cancelled))
+        {
+            _context.Appointments.Remove(app);
+            await _context.SaveChangesAsync();
+            TempData["Success"] = "Randevu kaydı silindi.";
         }
         return RedirectToAction(nameof(Index));
     }

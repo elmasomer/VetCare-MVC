@@ -7,8 +7,10 @@
     var pets = ViewBag.Pets as List<Pet> ?? new();
     var services = ViewBag.Services as List<ClinicService> ?? new();
     var slots = ViewBag.Slots as List<AvailableSlotDto> ?? new();
+    var availableVets = slots.GroupBy(s => new { s.VeterinarianId, s.VeterinarianName }).Select(g => g.Key).ToList();
     int selectedServiceId = ViewBag.SelectedServiceId;
     DateOnly selectedDate = ViewBag.SelectedDate;
+    string todayStr = DateTime.Today.ToString("yyyy-MM-dd");
 }
 
 <h2 class="mb-3">Randevu Al ve Randevularım</h2>
@@ -18,67 +20,72 @@
 <div class="card shadow-sm mb-4">
     <div class="card-header fw-bold">1. Müsait Saatleri Sorgula</div>
     <div class="card-body">
-        <form method="get" class="row g-2 align-items-end">
-            <div class="col-md-5">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-4">
                 <label class="form-label small">Hizmet</label>
-                <select name="serviceId" class="form-select form-select-sm">
+                <select id="serviceSelect" class="form-select form-select-sm" onchange="onServiceChange()">
                     @foreach (var s in services)
                     {
-                        <option value="@s.Id" selected="@(s.Id == selectedServiceId)">@s.Name (@s.DurationMinutes dk - @s.Price ₺)</option>
+                        <option value="@s.Id" data-name="@s.Name" selected="@(s.Id == selectedServiceId)">@s.Name (@s.DurationMinutes dk - @s.Price ₺)</option>
                     }
                 </select>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-3">
                 <label class="form-label small">Tarih</label>
-                <input type="date" name="date" class="form-control form-control-sm" value="@selectedDate.ToString("yyyy-MM-dd")" />
+                <input type="date" id="dateInput" class="form-control form-control-sm" min="@todayStr" value="@selectedDate.ToString("yyyy-MM-dd")" onchange="checkDateAndUpdateUI(true)" />
             </div>
-            <div class="col-md-3"><button class="btn btn-primary btn-sm w-100">Müsait Saatleri Getir</button></div>
-        </form>
-
-        @if (slots.Any())
-        {
-            <hr />
-            <form asp-action="Book" method="post" class="row g-2 align-items-end">
-                <input type="hidden" name="clinicServiceId" value="@selectedServiceId" />
-                <div class="col-md-4">
-                    <label class="form-label small">Evcil Hayvan</label>
-                    <select name="petId" class="form-select form-select-sm" required>
-                        @foreach (var p in pets) { <option value="@p.Id">@p.Name (@p.Species)</option> }
-                    </select>
-                </div>
-                <div class="col-md-5">
-                    <label class="form-label small">Müsait Hekim ve Saat</label>
-                    <select id="slotSelect" class="form-select form-select-sm" onchange="syncSlot(this)">
-                        @foreach (var slot in slots)
+            <div class="col-md-3">
+                <label class="form-label small">Veteriner Hekim</label>
+                <select id="vetSelect" class="form-select form-select-sm" onchange="checkDateAndUpdateUI(true)">
+                    @if (availableVets.Any())
+                    {
+                        @foreach (var v in availableVets)
                         {
-                            <option value="@slot.VeterinarianId|@slot.StartTime.ToString("yyyy-MM-ddTHH:mm:ss")">
-                                @slot.StartTime.ToString("HH:mm") - @slot.EndTime.ToString("HH:mm") | @slot.VeterinarianName
-                            </option>
+                            <option value="@v.VeterinarianId">@v.VeterinarianName</option>
                         }
-                    </select>
-                    <input type="hidden" id="vetIdInput" name="veterinarianId" value="@slots.First().VeterinarianId" />
-                    <input type="hidden" id="dtInput" name="appointmentDateTime" value="@slots.First().StartTime.ToString("yyyy-MM-ddTHH:mm:ss")" />
-                </div>
-                <div class="col-md-3"><button class="btn btn-success btn-sm w-100">Randevu Oluştur</button></div>
-            </form>
-            <script>
-                function syncSlot(sel) {
-                    const parts = sel.value.split('|');
-                    document.getElementById('vetIdInput').value = parts[0];
-                    document.getElementById('dtInput').value = parts[1];
-                }
-            </script>
-        }
-        else
-        {
-            <p class="text-muted small mt-3 mb-0">Seçilen tarihte uygun randevu aralığı bulunamadı (hafta içi bir tarih seçmeyi deneyin).</p>
-        }
+                    }
+                    else
+                    {
+                        <option value="">Hekimler yükleniyor...</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button type="button" id="fetchBtn" class="btn btn-primary btn-sm w-100" onclick="fetchSlots()">Müsait Saatleri Getir</button>
+            </div>
+        </div>
+
+        <div id="slotStatus" class="alert py-2 small mt-3 mb-0 d-none"></div>
+
+        <hr />
+        <form asp-action="Book" method="post" class="row g-2 align-items-end">
+            <input type="hidden" id="bookServiceId" name="clinicServiceId" value="" />
+            <input type="hidden" id="bookVetId" name="veterinarianId" value="" />
+            <div class="col-md-4">
+                <label class="form-label small">Evcil Hayvan</label>
+                <select name="petId" class="form-select form-select-sm" required>
+                    @foreach (var p in pets)
+                    {
+                        <option value="@p.Id">@p.Name (@p.Species)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-5">
+                <label class="form-label small">Müsait Saat <span id="slotHeaderInfo" class="text-muted fw-normal"></span></label>
+                <select id="slotSelect" name="appointmentDateTime" class="form-select form-select-sm" required disabled>
+                    <option value="">Önce "Müsait Saatleri Getir" butonuna basın</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <button type="submit" id="bookBtn" class="btn btn-success btn-sm w-100" disabled>Randevu Oluştur</button>
+            </div>
+        </form>
     </div>
 </div>
 
 <h5>Mevcut Randevularım</h5>
 <table class="table table-bordered table-sm align-middle">
-    <thead class="table-light"><tr><th>Tarih</th><th>Hayvan</th><th>Hizmet</th><th>Hekim</th><th>Durum</th><th>Muayene Notu</th><th></th></tr></thead>
+    <thead class="table-light"><tr><th>Tarih</th><th>Hayvan</th><th>Hizmet</th><th>Hekim</th><th>Durum</th><th>Muayene Notu</th><th class="text-center" style="width:95px;">İşlem</th></tr></thead>
     <tbody>
     @foreach (var a in Model)
     {
@@ -87,14 +94,21 @@
             <td>@a.Pet?.Name</td>
             <td>@a.ClinicService?.Name</td>
             <td>@a.Veterinarian?.FullName</td>
-            <td><span class="badge bg-secondary">@a.Status</span></td>
+            <td><span class="badge @a.Status.ToBadgeClass()">@a.Status.ToTurkish()</span></td>
             <td>@(a.ExaminationNote ?? "-")</td>
-            <td>
+            <td class="text-center">
                 @if (a.Status == AppointmentStatus.Pending)
                 {
-                    <form asp-action="Cancel" method="post">
+                    <form asp-action="Cancel" method="post" class="d-inline">
                         <input type="hidden" name="id" value="@a.Id" />
                         <button class="btn btn-outline-danger btn-sm">İptal Et</button>
+                    </form>
+                }
+                else if (a.Status == AppointmentStatus.Rejected || a.Status == AppointmentStatus.Cancelled)
+                {
+                    <form asp-action="Delete" method="post" class="d-inline" onsubmit="return confirm('Bu randevu kaydını silmek istediğinize emin misiniz?');">
+                        <input type="hidden" name="id" value="@a.Id" />
+                        <button type="submit" class="btn btn-outline-secondary btn-sm py-0 px-2" title="Sil">Sil</button>
                     </form>
                 }
             </td>
@@ -102,3 +116,202 @@
     }
     </tbody>
 </table>
+
+<script>
+    let allVets = [];
+    let hasFetched = false;
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        checkDateAndUpdateUI(false);
+        try {
+            const res = await fetch('/api/clinic/veterinarians');
+            if (res.ok) {
+                allVets = await res.json();
+                populateVetsForService(true);
+            }
+        } catch { }
+    });
+
+    function isWeekendDate(dateVal) {
+        if (!dateVal) return false;
+        const d = new Date(dateVal + 'T00:00:00');
+        if (Number.isNaN(d.getTime())) return false;
+        return d.getDay() === 0 || d.getDay() === 6;
+    }
+
+    function getWeekendName(dateVal) {
+        const d = new Date(dateVal + 'T00:00:00');
+        return d.getDay() === 6 ? 'Cumartesi' : 'Pazar';
+    }
+
+    function clearSlotsArea() {
+        const slotSelect = document.getElementById('slotSelect');
+        slotSelect.innerHTML = '<option value="">Önce "Müsait Saatleri Getir" butonuna basın</option>';
+        slotSelect.disabled = true;
+        document.getElementById('slotHeaderInfo').textContent = '';
+        document.getElementById('bookServiceId').value = '';
+        document.getElementById('bookVetId').value = '';
+        document.getElementById('bookBtn').disabled = true;
+    }
+
+    function showStatus(message, type) {
+        const el = document.getElementById('slotStatus');
+        el.className = `alert alert-${type} py-2 small mt-3 mb-0`;
+        el.textContent = message;
+    }
+
+    function hideStatus() {
+        const el = document.getElementById('slotStatus');
+        el.className = 'alert py-2 small mt-3 mb-0 d-none';
+        el.textContent = '';
+    }
+
+    function populateVetsForService(keepCurrent) {
+        if (!allVets.length) return;
+        const serviceSelect = document.getElementById('serviceSelect');
+        const vetSelect = document.getElementById('vetSelect');
+        const prevVet = vetSelect.value;
+        const serviceName = (serviceSelect.selectedOptions[0]?.dataset.name || '').trim().toLocaleLowerCase('tr-TR');
+
+        const matching = allVets.filter(v => {
+            const list = v.services || v.Services || [];
+            return list.some(sn => String(sn).trim().toLocaleLowerCase('tr-TR') === serviceName);
+        });
+
+        vetSelect.innerHTML = '';
+        if (!matching.length) {
+            const opt = document.createElement('option');
+            opt.value = '';
+            opt.textContent = 'Bu hizmete atanmış hekim yok';
+            vetSelect.appendChild(opt);
+            return;
+        }
+
+        matching.forEach(v => {
+            const opt = document.createElement('option');
+            opt.value = v.id ?? v.Id;
+            opt.textContent = v.fullName ?? v.FullName;
+            vetSelect.appendChild(opt);
+        });
+
+        if (keepCurrent && matching.some(v => String(v.id ?? v.Id) === String(prevVet))) {
+            vetSelect.value = prevVet;
+        }
+    }
+
+    function onServiceChange() {
+        populateVetsForService(true);
+        const dateVal = document.getElementById('dateInput').value;
+        const vetId = document.getElementById('vetSelect').value;
+
+        if (!dateVal || isWeekendDate(dateVal)) {
+            checkDateAndUpdateUI(true);
+            return;
+        }
+        if (!vetId) {
+            clearSlotsArea();
+            showStatus('Bu hizmete atanmış veteriner hekim bulunamadı.', 'warning');
+            return;
+        }
+
+        fetchSlots();
+    }
+
+    function checkDateAndUpdateUI(fromUserChange) {
+        const dateVal = document.getElementById('dateInput').value;
+        const fetchBtn = document.getElementById('fetchBtn');
+
+        clearSlotsArea();
+
+        if (!dateVal) {
+            fetchBtn.disabled = true;
+            showStatus('Lütfen geçerli bir tarih seçin.', 'warning');
+            return;
+        }
+
+        if (isWeekendDate(dateVal)) {
+            fetchBtn.disabled = true;
+            const dayName = getWeekendName(dateVal);
+            showStatus(`Seçtiğiniz tarih hafta sonuna (${dayName}) denk geliyor. Hafta sonu klinik kapalı olduğu için randevu alınamaz; lütfen hafta içi bir tarih seçin.`, 'warning');
+            return;
+        }
+
+        fetchBtn.disabled = false;
+        if (fromUserChange && hasFetched) {
+            showStatus('Seçimi değiştirdiniz; güncel saatleri görmek için "Müsait Saatleri Getir" butonuna basın.', 'info');
+        } else if (fromUserChange) {
+            showStatus('Saatleri listelemek için "Müsait Saatleri Getir" butonuna basın.', 'info');
+        } else {
+            hideStatus();
+        }
+    }
+
+    async function fetchSlots() {
+        const serviceId = document.getElementById('serviceSelect').value;
+        const dateVal = document.getElementById('dateInput').value;
+        const vetSelect = document.getElementById('vetSelect');
+        const vetId = vetSelect.value;
+        const vetName = vetSelect.selectedOptions[0]?.textContent || '';
+        const fetchBtn = document.getElementById('fetchBtn');
+        const slotSelect = document.getElementById('slotSelect');
+
+        if (!dateVal) { showStatus('Lütfen geçerli bir tarih seçin.', 'warning'); return; }
+        if (isWeekendDate(dateVal)) {
+            checkDateAndUpdateUI(true);
+            return;
+        }
+        if (!vetId) {
+            clearSlotsArea();
+            showStatus('Lütfen önce bir veteriner hekim seçin.', 'warning');
+            return;
+        }
+
+        fetchBtn.disabled = true;
+        fetchBtn.textContent = 'Getiriliyor...';
+        try {
+            const res = await fetch(`/api/clinic/available-slots?serviceId=${encodeURIComponent(serviceId)}&date=${encodeURIComponent(dateVal)}`);
+            if (!res.ok) {
+                clearSlotsArea();
+                showStatus('Müsait saatler alınamadı.', 'danger');
+                return;
+            }
+
+            const data = await res.json();
+            const vetSlots = data.filter(s => String(s.veterinarianId ?? s.VeterinarianId) === String(vetId));
+            const trDate = dateVal.split('-').reverse().join('.');
+            hasFetched = true;
+            document.getElementById('slotHeaderInfo').textContent = `(${vetName} - ${trDate})`;
+            document.getElementById('bookServiceId').value = serviceId;
+            document.getElementById('bookVetId').value = vetId;
+
+            if (!vetSlots.length) {
+                slotSelect.innerHTML = '<option value="">Uygun saat yok</option>';
+                slotSelect.disabled = true;
+                document.getElementById('bookBtn').disabled = true;
+                showStatus('Seçilen hekim ve tarihte uygun randevu saati bulunamadı.', 'warning');
+                return;
+            }
+
+            slotSelect.innerHTML = '';
+            vetSlots.forEach(s => {
+                const rawStart = String(s.startTime ?? s.StartTime).replace(/Z$/i, '');
+                const rawEnd = String(s.endTime ?? s.EndTime).replace(/Z$/i, '');
+                const opt = document.createElement('option');
+                opt.value = rawStart.slice(0, 19);
+                opt.textContent = `${rawStart.slice(11, 16)} - ${rawEnd.slice(11, 16)}`;
+                slotSelect.appendChild(opt);
+            });
+            slotSelect.disabled = false;
+            document.getElementById('bookBtn').disabled = false;
+            hideStatus();
+        } catch {
+            clearSlotsArea();
+            showStatus('Sunucuya bağlanırken bir hata oluştu.', 'danger');
+        } finally {
+            if (!isWeekendDate(document.getElementById('dateInput').value)) {
+                fetchBtn.disabled = false;
+            }
+            fetchBtn.textContent = 'Müsait Saatleri Getir';
+        }
+    }
+</script>

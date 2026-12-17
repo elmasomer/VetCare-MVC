@@ -1,6 +1,15 @@
 ﻿@model VetCare.Web.Models.Entities.Pet
+@using VetCare.Web.Models.Enums
 @{
     ViewData["Title"] = Model.Name + " - Sağlık Kaydı";
+    var upcoming = Model.Appointments
+        .Where(x => x.Status == AppointmentStatus.Pending || x.Status == AppointmentStatus.Approved)
+        .OrderBy(x => x.AppointmentDateTime)
+        .ToList();
+    var history = Model.Appointments
+        .Where(x => x.Status == AppointmentStatus.Completed || !string.IsNullOrWhiteSpace(x.ExaminationNote))
+        .OrderByDescending(x => x.AppointmentDateTime)
+        .ToList();
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -8,25 +17,38 @@
     <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Listeye Dön</a>
 </div>
 @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
 
 <div class="card shadow-sm mb-4">
     <div class="card-header fw-bold">Aşı Kaydı Ekle</div>
     <div class="card-body">
-        <form asp-action="AddVaccination" method="post" class="row g-2">
+        <form asp-action="AddVaccination" method="post" class="row g-2 align-items-start">
             <input type="hidden" name="petId" value="@Model.Id" />
-            <div class="col-md-3"><input name="vaccineName" class="form-control form-control-sm" placeholder="Aşı Adı" required /></div>
-            <div class="col-md-2"><input name="administeredDate" type="date" class="form-control form-control-sm" required /></div>
-            <div class="col-md-2"><input name="nextDueDate" type="date" class="form-control form-control-sm" /></div>
-            <div class="col-md-3"><input name="notes" class="form-control form-control-sm" placeholder="Not" /></div>
-            <div class="col-md-2"><button class="btn btn-success btn-sm w-100">Aşı Ekle</button></div>
+            <div class="col-md-3">
+                <input name="vaccineName" class="form-control form-control-sm" placeholder="Aşı Adı" data-val="true" data-val-required="Aşı adı zorunludur." data-val-length="En fazla 120 karakter." data-val-length-max="120" />
+                <span class="text-danger small" data-valmsg-for="vaccineName" data-valmsg-replace="true"></span>
+            </div>
+            <div class="col-md-2">
+                <input name="administeredDate" type="date" class="form-control form-control-sm" data-val="true" data-val-required="Tarih zorunludur." />
+                <span class="text-danger small" data-valmsg-for="administeredDate" data-valmsg-replace="true"></span>
+            </div>
+            <div class="col-md-2">
+                <input name="nextDueDate" type="date" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-3">
+                <input name="notes" class="form-control form-control-sm" placeholder="Not" data-val="true" data-val-length="En fazla 300 karakter." data-val-length-max="300" />
+                <span class="text-danger small" data-valmsg-for="notes" data-valmsg-replace="true"></span>
+            </div>
+            <div class="col-md-2"><button type="submit" class="btn btn-success btn-sm w-100">Aşı Ekle</button></div>
         </form>
     </div>
 </div>
 
 <h5>Aşı Geçmişi ve Yaklaşan Takvim</h5>
-<table class="table table-sm table-bordered mb-4">
-    <thead><tr><th>Aşı Adı</th><th>Yapıldığı Tarih</th><th>Sonraki Tarih</th><th>Not</th></tr></thead>
+<table class="table table-sm table-bordered align-middle mb-4">
+    <thead><tr><th>Aşı Adı</th><th>Yapıldığı Tarih</th><th>Sonraki Tarih</th><th>Not</th><th class="text-center" style="width:130px;">İşlem</th></tr></thead>
     <tbody>
+    @if (!Model.Vaccinations.Any()) { <tr><td colspan="5" class="text-muted small">Henüz aşı kaydı bulunmuyor.</td></tr> }
     @foreach (var v in Model.Vaccinations.OrderByDescending(x => x.AdministeredDate))
     {
         <tr>
@@ -34,6 +56,57 @@
             <td>@v.AdministeredDate.ToString("dd.MM.yyyy")</td>
             <td>@(v.NextDueDate?.ToString("dd.MM.yyyy") ?? "-")</td>
             <td>@v.Notes</td>
+            <td class="text-center text-nowrap">
+                <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" data-bs-toggle="collapse" data-bs-target="#editVac-@v.Id">Düzenle</button>
+                <form asp-action="DeleteVaccination" method="post" class="d-inline" onsubmit="return confirm('Bu aşı kaydını silmek istediğinize emin misiniz?');">
+                    <input type="hidden" name="id" value="@v.Id" />
+                    <input type="hidden" name="petId" value="@Model.Id" />
+                    <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-2" title="Sil">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
+                            <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z"/>
+                            <path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z"/>
+                        </svg>
+                    </button>
+                </form>
+            </td>
+        </tr>
+        <tr class="collapse" id="editVac-@v.Id">
+            <td colspan="5" class="bg-light">
+                <form asp-action="UpdateVaccination" method="post" class="row g-2 align-items-start py-1">
+                    <input type="hidden" name="id" value="@v.Id" />
+                    <input type="hidden" name="petId" value="@Model.Id" />
+                    <div class="col-md-3">
+                        <input name="vaccineName" value="@v.VaccineName" class="form-control form-control-sm" data-val="true" data-val-required="Zorunlu." data-val-length="En fazla 120." data-val-length-max="120" />
+                        <span class="text-danger small" data-valmsg-for="vaccineName" data-valmsg-replace="true"></span>
+                    </div>
+                    <div class="col-md-2">
+                        <input name="administeredDate" type="date" value="@v.AdministeredDate.ToString("yyyy-MM-dd")" class="form-control form-control-sm" data-val="true" data-val-required="Zorunlu." />
+                        <span class="text-danger small" data-valmsg-for="administeredDate" data-valmsg-replace="true"></span>
+                    </div>
+                    <div class="col-md-2"><input name="nextDueDate" type="date" value="@(v.NextDueDate?.ToString("yyyy-MM-dd") ?? "")" class="form-control form-control-sm" /></div>
+                    <div class="col-md-3">
+                        <input name="notes" value="@v.Notes" class="form-control form-control-sm" placeholder="Not" data-val="true" data-val-length="En fazla 300." data-val-length-max="300" />
+                        <span class="text-danger small" data-valmsg-for="notes" data-valmsg-replace="true"></span>
+                    </div>
+                    <div class="col-md-2"><button type="submit" class="btn btn-success btn-sm w-100">Kaydet</button></div>
+                </form>
+            </td>
+        </tr>
+    }
+    </tbody>
+</table>
+
+<h5>Yaklaşan Randevular</h5>
+<table class="table table-sm table-bordered mb-4">
+    <thead><tr><th>Tarih</th><th>Hizmet</th><th>Durum</th></tr></thead>
+    <tbody>
+    @if (!upcoming.Any()) { <tr><td colspan="3" class="text-muted small">Yaklaşan randevu bulunmuyor.</td></tr> }
+    @foreach (var a in upcoming)
+    {
+        <tr>
+            <td>@a.AppointmentDateTime.ToString("dd.MM.yyyy HH:mm")</td>
+            <td>@a.ClinicService?.Name</td>
+            <td><span class="badge @a.Status.ToBadgeClass()">@a.Status.ToTurkish()</span></td>
         </tr>
     }
     </tbody>
@@ -41,16 +114,20 @@
 
 <h5>Muayene Geçmişi</h5>
 <table class="table table-sm table-bordered">
-    <thead><tr><th>Tarih</th><th>Hizmet</th><th>Durum</th><th>Hekim Muayene Notu</th></tr></thead>
+    <thead><tr><th>Tarih</th><th>Hizmet</th><th>Hekim Muayene Notu</th></tr></thead>
     <tbody>
-    @foreach (var a in Model.Appointments.OrderByDescending(x => x.AppointmentDateTime))
+    @if (!history.Any()) { <tr><td colspan="3" class="text-muted small">Tamamlanmış muayene kaydı bulunmuyor.</td></tr> }
+    @foreach (var a in history)
     {
         <tr>
             <td>@a.AppointmentDateTime.ToString("dd.MM.yyyy HH:mm")</td>
             <td>@a.ClinicService?.Name</td>
-            <td>@a.Status</td>
             <td>@(a.ExaminationNote ?? "-")</td>
         </tr>
     }
     </tbody>
 </table>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

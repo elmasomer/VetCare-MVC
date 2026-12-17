@@ -35,6 +35,29 @@ public class VetPanelController : Controller
         return View(appointments);
     }
 
+    public async Task<IActionResult> PatientDetails(int id)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        bool hasAppointmentWithVet = await _context.Appointments
+            .AnyAsync(a => a.PetId == id && a.Veterinarian != null && a.Veterinarian.UserId == userId);
+
+        if (!hasAppointmentWithVet)
+            return NotFound();
+
+        var pet = await _context.Pets
+            .Include(p => p.Vaccinations)
+            .Include(p => p.Appointments)
+                .ThenInclude(a => a.ClinicService)
+            .Include(p => p.Appointments)
+                .ThenInclude(a => a.Veterinarian)
+            .FirstOrDefaultAsync(p => p.Id == id);
+
+        if (pet is null)
+            return NotFound();
+
+        return View(pet);
+    }
+
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ChangeStatus(int id, AppointmentStatus status)
