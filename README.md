@@ -3,6 +3,7 @@
 - **Öğrenci No:** b241210048
 - **Ad Soyad:** Ömer Hamza Elmas
 - **Ders:** Web Programlama (Sakarya Üniversitesi Bilgisayar Mühendisliği)
+- **Ders Grubu:** 1A
 - **GitHub:** https://github.com/elmasomer/VetCare-MVC
 
 ## Proje Hakkında
